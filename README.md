@@ -13,18 +13,20 @@ short_description: music YouTube video to midi converter
 
 ## Music to MIDI
 
-Upload an audio file, choose a MuScriptor model size, and download the generated MIDI.
-The app downloads model weights from Hugging Face the first time that model size is
-used, then reuses the loaded model for later requests while the Space is running.
+Upload an audio file and download the generated MIDI. The app reads the MuScriptor
+Large checkpoint from the Hugging Face Bucket `sbjenmac/muscriptor-large-bucket`,
+caches the checkpoint on the Space, and reuses the loaded model for later requests.
 
-### Hugging Face model access
+### Hugging Face Bucket access
 
-The MuScriptor model repositories are gated. Before using the app, visit the selected
-model repository (for example, [MuScriptor small](https://huggingface.co/MuScriptor/muscriptor-small))
-and accept its terms. For a hosted Space, add a read token as the `HF_TOKEN` secret
-under **Settings → Variables and secrets**. Never put the token in this repository.
+For a private bucket, add a read token as the `HF_TOKEN` secret under **Space
+Settings → Variables and secrets**. Never put the token in this repository. The app
+automatically finds the bucket's only `.safetensors` checkpoint. If the bucket has
+more than one checkpoint, set the Space variable `MUSCRIPTOR_CHECKPOINT_PATH` to the
+checkpoint's path inside the bucket.
 
 For local use, authenticate with `hf auth login`, or set `HF_TOKEN` in the environment.
+The optional `MUSCRIPTOR_BUCKET_ID` variable overrides the bucket ID.
 
 ### Run locally
 

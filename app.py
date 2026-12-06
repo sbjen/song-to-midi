@@ -6,24 +6,71 @@ from uuid import uuid4
 
 import spaces
 import gradio as gr
+from huggingface_hub import download_bucket_files, list_bucket_tree
 from muscriptor import TranscriptionModel
 from muscriptor.utils.download import ModelDownloadError
 
+BUCKET_ID = os.environ.get("MUSCRIPTOR_BUCKET_ID", "sbjenmac/muscriptor-large-bucket")
+CACHE_DIR = Path(
+    os.environ.get(
+        "MUSCRIPTOR_CACHE_DIR",
+        str(Path.home() / ".cache" / "muscriptor" / "bucket-model"),
+    )
+)
+IS_SPACE = bool(os.environ.get("SPACE_ID"))
 
-@lru_cache(maxsize=3)
-def load_model(size: str) -> TranscriptionModel:
-    """Download a model variant from Hugging Face once and reuse it."""
-    return TranscriptionModel.load_model(weights_path=size)
+
+@lru_cache(maxsize=1)
+def load_model() -> TranscriptionModel:
+    """Fetch the checkpoint from the private HF Bucket, then load it locally."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    checkpoint_key = os.environ.get("MUSCRIPTOR_CHECKPOINT_PATH")
+
+    if checkpoint_key:
+        checkpoint_key = checkpoint_key.lstrip("/")
+    else:
+        checkpoint_files = [
+            item.path
+            for item in list_bucket_tree(BUCKET_ID, recursive=True)
+            if item.type == "file" and item.path.endswith(".safetensors")
+        ]
+        if len(checkpoint_files) != 1:
+            raise RuntimeError(
+                f"Expected one .safetensors checkpoint in {BUCKET_ID}, "
+                f"found {len(checkpoint_files)}. Set MUSCRIPTOR_CHECKPOINT_PATH "
+                "to the checkpoint's path inside the bucket."
+            )
+        checkpoint_key = checkpoint_files[0]
+
+    checkpoint_path = CACHE_DIR / Path(checkpoint_key).name
+    config_key = str(Path(checkpoint_key).parent / "config.json")
+    files_to_download = [(checkpoint_key, checkpoint_path)]
+
+    # A config is optional for the published large architecture, but include it
+    # when present so checkpoints with an explicit architecture load correctly.
+    bucket_files = {item.path for item in list_bucket_tree(BUCKET_ID, recursive=True)}
+    config_path = CACHE_DIR / "config.json"
+    if config_key in bucket_files:
+        files_to_download.append((config_key, config_path))
+    download_bucket_files(BUCKET_ID, files=files_to_download)
+
+    return TranscriptionModel.load_model(
+        weights_path=checkpoint_path,
+        device="cuda" if IS_SPACE else None,
+    )
+
+
+MODEL = load_model() if IS_SPACE else None
 
 
 @spaces.GPU(duration=120)
-def transcribe_audio(audio_path: str | None, model_size: str, progress=gr.Progress()):
+def transcribe_audio(audio_path: str | None, progress=gr.Progress()):
     if not audio_path:
         raise gr.Error("Upload an audio file first.")
 
     try:
-        progress(0, desc=f"Loading the {model_size} model (first run downloads it)")
-        model = load_model(model_size)
+        progress(0, desc="Loading the model from the Hugging Face Bucket")
+        model = MODEL or load_model()
         progress(0.1, desc="Transcribing audio")
         midi_bytes, _beat_grid = model.transcribe_and_postprocess(
             audio_path,
@@ -44,26 +91,19 @@ with gr.Blocks(title="Music to MIDI") as demo:
     gr.Markdown(
         "# Music to MIDI\n"
         "Upload an audio file to transcribe it into a downloadable MIDI file. "
-        "The selected MuScriptor model is downloaded from Hugging Face on first use."
+        "Inference uses the MuScriptor Large checkpoint stored in a Hugging Face Bucket."
     )
-    with gr.Row():
-        audio_input = gr.File(
-            label="Audio file",
-            file_types=["audio"],
-            type="filepath",
-        )
-        model_size = gr.Dropdown(
-            choices=["small", "medium", "large"],
-            value=os.environ.get("MUSCRIPTOR_MODEL_SIZE", "small"),
-            label="Model size",
-            info="Small uses the least memory; larger models may take more time and resources.",
-        )
+    audio_input = gr.File(
+        label="Audio file",
+        file_types=["audio"],
+        type="filepath",
+    )
     submit = gr.Button("Transcribe", variant="primary")
     status = gr.Textbox(label="Status", interactive=False)
     midi_output = gr.File(label="Download MIDI")
     submit.click(
         fn=transcribe_audio,
-        inputs=[audio_input, model_size],
+        inputs=[audio_input],
         outputs=[status, midi_output],
     )
 
