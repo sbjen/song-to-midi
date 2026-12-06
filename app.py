@@ -97,25 +97,120 @@ def transcribe_audio(audio_path: str | None, progress=gr.Progress()):
     return "Transcription complete.", str(output_path)
 
 
+APP_CSS = """
+.gradio-container {
+    max-width: 1080px !important;
+    margin: 0 auto !important;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+body, .gradio-container {
+    background:
+        radial-gradient(ellipse at 5% 0%, rgba(124, 58, 237, .10), transparent 34%),
+        radial-gradient(ellipse at 95% 8%, rgba(14, 165, 233, .09), transparent 30%),
+        #f7f7fb !important;
+}
+#app-shell { gap: 22px; padding: 24px 12px 40px; }
+#hero {
+    position: relative;
+    overflow: hidden;
+    padding: 38px 42px;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 26px;
+    color: white;
+    background: linear-gradient(120deg, #241447 0%, #4c1d95 52%, #155e75 100%);
+    box-shadow: 0 18px 45px rgba(46, 16, 101, .18);
+}
+#hero:after {
+    content: "";
+    position: absolute;
+    right: -4%; top: 10%; width: 42%; height: 80%;
+    opacity: .26;
+    background: repeating-linear-gradient(90deg, transparent 0 8px, rgba(255,255,255,.8) 8px 10px, transparent 10px 18px);
+    mask-image: linear-gradient(90deg, transparent, black 25%, black 75%, transparent);
+    transform: skewY(-8deg);
+}
+#hero .eyebrow { color: #c4b5fd; font-size: 12px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+#hero h1 { margin: 10px 0 8px; color: white; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.04em; }
+#hero p { max-width: 560px; margin: 0; color: #e9e2f7; font-size: 16px; line-height: 1.6; }
+.panel {
+    height: 100%;
+    padding: 24px;
+    border: 1px solid #e7e4ef;
+    border-radius: 22px;
+    background: rgba(255,255,255,.88);
+    box-shadow: 0 10px 28px rgba(31, 24, 48, .05);
+}
+.panel h2 { margin: 0 0 6px; color: #241447; font-size: 20px; letter-spacing: -.02em; }
+.panel p { color: #667085; line-height: 1.55; }
+#audio-upload { border: 1.5px dashed #c4b5fd !important; border-radius: 16px !important; background: #faf8ff !important; }
+#audio-upload:hover { border-color: #7c3aed !important; background: #f5f0ff !important; }
+#transcribe-button { min-height: 54px; border-radius: 15px !important; font-size: 16px !important; font-weight: 700 !important; box-shadow: 0 8px 20px rgba(109, 40, 217, .2); }
+#result-panel { padding: 18px 22px; border: 1px solid #e7e4ef; border-radius: 20px; background: white; }
+#result-panel label { color: #352457; font-weight: 650; }
+@media (max-width: 700px) {
+    #hero { padding: 28px 24px; }
+    #hero:after { right: -22%; width: 54%; opacity: .16; }
+    .panel { padding: 20px; }
+    #app-shell { padding: 12px 4px 28px; }
+}
+"""
+
+APP_THEME = gr.themes.Soft(
+    primary_hue="violet",
+    secondary_hue="cyan",
+    neutral_hue="slate",
+    radius_size="lg",
+)
+
 with gr.Blocks(title="Music to MIDI") as demo:
-    gr.Markdown(
-        "# Music to MIDI\n"
-        "Upload an audio file to transcribe it into a downloadable MIDI file. "
-        "Inference uses the MuScriptor Large checkpoint stored in a Hugging Face Bucket."
-    )
-    audio_input = gr.File(
-        label="Audio file",
-        file_types=["audio"],
-        type="filepath",
-    )
-    submit = gr.Button("Transcribe", variant="primary")
-    status = gr.Textbox(label="Status", interactive=False)
-    midi_output = gr.File(label="Download MIDI")
-    submit.click(
-        fn=transcribe_audio,
-        inputs=[audio_input],
-        outputs=[status, midi_output],
-    )
+    with gr.Column(elem_id="app-shell"):
+        gr.HTML(
+            """
+            <header id="hero">
+                <div class="eyebrow">Audio → notes → music</div>
+                <h1>Turn a recording<br>into editable MIDI.</h1>
+                <p>Upload a song and let MuScriptor map its notes into a MIDI file you can open and edit in your favorite music software.</p>
+            </header>
+            """
+        )
+
+        with gr.Row(equal_height=True):
+            with gr.Column(scale=7, elem_classes=["panel"]):
+                gr.Markdown(
+                    "## 🎧 Add your audio\n"
+                    "Choose an audio file to start the transcription."
+                )
+                audio_input = gr.File(
+                    label="Drop an audio file or browse",
+                    file_types=["audio"],
+                    type="filepath",
+                    elem_id="audio-upload",
+                )
+                gr.Markdown("MP3, WAV, FLAC, OGG, and M4A audio files are supported.")
+                submit = gr.Button(
+                    "✨  Transcribe to MIDI",
+                    variant="primary",
+                    elem_id="transcribe-button",
+                )
+            with gr.Column(scale=4, elem_classes=["panel"]):
+                gr.Markdown(
+                    "## What happens next?\n"
+                    "**1 · Analyze**  \nMuScriptor listens for notes and instruments.\n\n"
+                    "**2 · Convert**  \nThe transcription becomes a standard MIDI file.\n\n"
+                    "**3 · Download**  \nSave it and continue editing in your DAW.\n\n"
+                    "*The first run may take longer while the model is prepared.*"
+                )
+
+        with gr.Column(elem_id="result-panel"):
+            gr.Markdown("### Your transcription")
+            status = gr.Textbox(label="Progress", interactive=False, placeholder="Your result will appear here.")
+            midi_output = gr.File(label="MIDI file", interactive=False)
+
+        submit.click(
+            fn=transcribe_audio,
+            inputs=[audio_input],
+            outputs=[status, midi_output],
+        )
 
 
 if __name__ == "__main__":
@@ -125,4 +220,6 @@ if __name__ == "__main__":
             "GRADIO_SERVER_NAME", "0.0.0.0" if os.environ.get("SPACE_ID") else "127.0.0.1"
         ),
         server_port=port,
+        theme=APP_THEME,
+        css=APP_CSS,
     )
