@@ -2,4 +2,3 @@ gradio
 huggingface_hub>=1.0.0
 muscriptor
 spaces
-yt-dlp
