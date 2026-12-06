@@ -13,6 +13,10 @@ short_description: music YouTube video to midi converter
 
 ## Music to MIDI
 
+### Try it online
+
+Open the app at [song-to-midi-nine.vercel.app](https://song-to-midi-nine.vercel.app). The app and model run on the [Hugging Face Space](https://huggingface.co/spaces/sbjenmac/music-yt-vid-to-midi).
+
 Upload an audio file and download the generated MIDI. The app reads the MuScriptor
 Large checkpoint from the Hugging Face Bucket `sbjenmac/muscriptor-large-bucket`,
 caches the checkpoint on the Space, and reuses the loaded model for later requests.
