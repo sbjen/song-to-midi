@@ -21,8 +21,8 @@ IS_SPACE = bool(os.environ.get("SPACE_ID"))
 
 
 @lru_cache(maxsize=1)
-def load_model() -> TranscriptionModel:
-    """Fetch the checkpoint from the private HF Bucket, then load it locally."""
+def download_checkpoint() -> Path:
+    """Fetch the checkpoint and optional config from the private HF Bucket."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     checkpoint_key = os.environ.get("MUSCRIPTOR_CHECKPOINT_PATH")
 
@@ -54,13 +54,23 @@ def load_model() -> TranscriptionModel:
         files_to_download.append((config_key, config_path))
     download_bucket_files(BUCKET_ID, files=files_to_download)
 
+    return checkpoint_path
+
+
+@lru_cache(maxsize=1)
+def load_model() -> TranscriptionModel:
+    """Initialize the model on the device available to this process."""
+    checkpoint_path = download_checkpoint()
     return TranscriptionModel.load_model(
         weights_path=checkpoint_path,
         device="cuda" if IS_SPACE else None,
     )
 
 
-MODEL = load_model() if IS_SPACE else None
+# Fetch the file at Space startup, but defer CUDA model initialization until the
+# decorated callback runs with a ZeroGPU allocation.
+if IS_SPACE:
+    download_checkpoint()
 
 
 @spaces.GPU(duration=120)
@@ -70,7 +80,7 @@ def transcribe_audio(audio_path: str | None, progress=gr.Progress()):
 
     try:
         progress(0, desc="Loading the model from the Hugging Face Bucket")
-        model = MODEL or load_model()
+        model = load_model()
         progress(0.1, desc="Transcribing audio")
         midi_bytes, _beat_grid = model.transcribe_and_postprocess(
             audio_path,
