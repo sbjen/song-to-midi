@@ -108,6 +108,8 @@ body, .gradio-container {
         radial-gradient(ellipse at 5% 0%, rgba(124, 58, 237, .10), transparent 34%),
         radial-gradient(ellipse at 95% 8%, rgba(14, 165, 233, .09), transparent 30%),
         #f7f7fb !important;
+    color: #26223a !important;
+    color-scheme: light;
 }
 #app-shell { gap: 22px; padding: 24px 12px 40px; }
 #hero {
@@ -140,13 +142,24 @@ body, .gradio-container {
     background: rgba(255,255,255,.88);
     box-shadow: 0 10px 28px rgba(31, 24, 48, .05);
 }
+.panel, .panel .prose, .panel .prose * {
+    color: #302a43 !important;
+}
 .panel h2 { margin: 0 0 6px; color: #241447; font-size: 20px; letter-spacing: -.02em; }
-.panel p { color: #667085; line-height: 1.55; }
+.panel p { color: #5f5a70 !important; line-height: 1.55; }
 #audio-upload { border: 1.5px dashed #c4b5fd !important; border-radius: 16px !important; background: #faf8ff !important; }
+#audio-upload, #audio-upload * { color: #352457 !important; }
 #audio-upload:hover { border-color: #7c3aed !important; background: #f5f0ff !important; }
 #transcribe-button { min-height: 54px; border-radius: 15px !important; font-size: 16px !important; font-weight: 700 !important; box-shadow: 0 8px 20px rgba(109, 40, 217, .2); }
+#transcribe-button, #transcribe-button * { color: #ffffff !important; }
 #result-panel { padding: 18px 22px; border: 1px solid #e7e4ef; border-radius: 20px; background: white; }
+#result-panel, #result-panel .prose, #result-panel .prose * { color: #302a43 !important; }
 #result-panel label { color: #352457; font-weight: 650; }
+#result-panel input, #result-panel textarea {
+    color: #26223a !important;
+    background: #ffffff !important;
+}
+#result-panel input::placeholder, #result-panel textarea::placeholder { color: #777184 !important; opacity: 1; }
 @media (max-width: 700px) {
     #hero { padding: 28px 24px; }
     #hero:after { right: -22%; width: 54%; opacity: .16; }
