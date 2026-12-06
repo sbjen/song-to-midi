@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
+import spaces
 import gradio as gr
 from muscriptor import TranscriptionModel
 from muscriptor.utils.download import ModelDownloadError
@@ -15,6 +16,7 @@ def load_model(size: str) -> TranscriptionModel:
     return TranscriptionModel.load_model(weights_path=size)
 
 
+@spaces.GPU(duration=120)
 def transcribe_audio(audio_path: str | None, model_size: str, progress=gr.Progress()):
     if not audio_path:
         raise gr.Error("Upload an audio file first.")
